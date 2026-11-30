@@ -8,7 +8,7 @@ spec:
   podSelector:
     matchLabels:
       app.kubernetes.io/name: slopify
-      app.kubernetes.io/component: indexer
+      app.kubernetes.io/component: catalog
   policyTypes: [Egress]
   egress:
     - to:

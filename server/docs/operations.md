@@ -218,6 +218,20 @@ Opus and MP3 each have a 25 GiB cache PVC, with a combined 50 GB application
 cache budget. Video remux and audio-conversion streams are not cached. Prometheus monitoring
 is enabled through an indexer PodMonitor in this installation.
 
+Catalog is the primary/default container in the single-replica `slopify-catalog`
+StatefulSet. Indexer runs alongside it with separate resource limits and a shared
+media mount: writable for indexer (UID/GID 1000), read-only for catalog (65532).
+Catalog consumes events at `http://127.0.0.1:8081/v1/events`; its API remains on
+8080. Indexer health probes use 8081 and metrics use their separate listener.
+The demo importer initializes this same pod. Players and streamer also use
+single-replica StatefulSets. Transcoders with persistent caches use StatefulSets;
+uncached workers and frontend use Deployments.
+
+When migrating an existing installation, stop and remove the old standalone
+indexer workload before starting the combined catalog pod so only one indexer
+writes sidecars. Remove superseded Deployments when switching to StatefulSets,
+preserving their PVCs. Applying manifests alone does not remove old workloads.
+
 For another installation, start from [chart/values.yaml](../../chart/values.yaml) and
 adapt the Skaffold context, namespace, registry and values file. Configure
 `domain`, ingress, media storage, player-state storage and
@@ -262,24 +276,24 @@ in FLAC, Beethoven's Moonlight Sonata, Bach cello, Dr.Esc's six-track Estonian
 release *Mulle meeldib rongiga sõita*, and 1000 Handz's DnB track *Long Distance*.
 The demo menu links to artist credits, sources and recording licenses.
 
-An init container in the indexer Pod downloads the recordings listed in
+An init container in the catalog Pod downloads the recordings listed in
 [the seed manifest](../cmd/demoseed/tracks.json). It checks each file's size and
 checksum, writes hidden partial files, and atomically publishes only complete downloads without overwriting files.
 Reruns verify and skip existing recordings; different existing media is never
-replaced. Downloads happen on the cluster, and the demo indexer Pod gets public HTTPS egress for initialization. The indexer
+replaced. Downloads happen on the cluster, and the demo catalog Pod gets public HTTPS egress for initialization. The indexer
 starts after import/verification, then uses its ordinary initial scan and inotify;
 there is no periodic rescan. The media and player-state PVCs survive redeployment. The demo uses
 `/data/demo-players.json`, leaving incompatible state from the old installation
 untouched.
 
 With network policy enabled, every Slopify workload denies outbound connections
-except explicit dependencies. Outside demo initialization, indexer and original-file
-serving need no egress;
-catalog can reach indexer events; transcoders can fetch originals. Catalog,
+except explicit dependencies. Original-file serving needs no egress. Indexer shares
+catalog's pod-level permissions; its events reach catalog over localhost.
+Transcoders can fetch originals. Catalog,
 players and frontend can resolve names and reach the configured OIDC endpoints.
 Set networkPolicy.oidcEgress to the exact ingress peers or destination CIDRs and
 ports for your identity provider. The demo importer's HTTPS permission applies only
-to the demo indexer Pod; ordinary deployments have no general HTTPS exception.
+to the demo catalog Pod; ordinary deployments have no general HTTPS exception.
 
 ## Connect an audio device
 

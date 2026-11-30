@@ -105,12 +105,16 @@ if [ "$#" -eq 0 ]; then
   helm template slopify chart --namespace "$NAMESPACE" \
     -f chart/values-demo.yaml "$@" | k apply -f -
 else
-  # Partial builds only roll the rebuilt Deployments.
+  # Partial builds only roll workloads containing the rebuilt service.
   while IFS== read -r name ref; do
     if [ "$name" = slopify-transcoder ]; then
-      k set image deployment -l app.kubernetes.io/name=slopify,app.kubernetes.io/component=transcoder "transcoder=$ref"
+      k set image deployment,statefulset -l app.kubernetes.io/name=slopify,app.kubernetes.io/component=transcoder "transcoder=$ref"
+    elif [ "$name" = slopify-indexer ]; then
+      k set image statefulset/slopify-catalog "indexer=$ref"
+    elif [ "$name" = slopify-frontend ]; then
+      k set image deployment/slopify-frontend "frontend=$ref"
     else
-      k set image "deployment/$name" "${name#slopify-}=$ref"
+      k set image "statefulset/$name" "${name#slopify-}=$ref"
     fi
   done < "$work/images"
 fi

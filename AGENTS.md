@@ -849,12 +849,14 @@ the queue command is unchanged; explicit commands and seek events still apply.
 ## Observability and resource context
 
 - With network policy enabled, all Slopify pods default-deny egress. Indexer
-  and streamer have none, including DNS. Catalog reaches indexer events;
+  shares catalog's pod-level network permissions; streamer has no egress, including DNS.
+  Catalog reaches indexer events over localhost;
   transcoders reach originals. Catalog/players/frontend have DNS and explicit
   networkPolicy.oidcEgress rules. Never allow general internet HTTPS. Replies
   to permitted SSE/metrics/HTTP ingress remain allowed. Keep ffprobe local-only.
 - Indexer metrics use a separate internal listener, `METRICS_LISTEN_ADDR=:9090`;
-  app health/events use `:8080`. No public metrics ingress or metrics Service.
+  app health/events use `:8081` in the shared catalog pod (`:8080` standalone).
+  No public metrics ingress or metrics Service.
 - Production enables a PodMonitor. Skaffold Helm rendering explicitly includes
   `monitoring.coreos.com/v1/PodMonitor`; network policy permits monitoring pods.
 - `slopify_indexer_files` and `slopify_indexer_directories` are current gauges
@@ -897,6 +899,14 @@ the queue command is unchanged; explicit commands and seek events still apply.
 - Chart requires Passmower OIDCClient and Mittwald StringSecret controllers.
   Generated signing/session keys and queue state are persistent. Media may
   use hostPath or a PVC; only indexer mounts it read-write.
+- Catalog is the primary/default container in `slopify-catalog`, with indexer
+  alongside it, sharing one media volume. Catalog stays UID/GID 65532 with a
+  read-only mount; indexer and demo import run as UID/GID 1000. Events use
+  `http://127.0.0.1:8081/v1/events`; probes and metrics select the catalog pod.
+  Catalog, players and streamer always use single-replica StatefulSets, as do
+  transcoders with persistent caches. Uncached transcoders and frontend use
+  Deployments. Workload kinds follow storage requirements; there is no separate
+  indexer workload or Service.
 - Per-service Dockerfiles in `server/build/` cover cluster services, with explicit
   input copies to avoid unrelated rebuilds. `.dockerignore` allows only build
   inputs. Services without ffmpeg use static Go binaries in scratch.
@@ -913,20 +923,19 @@ the queue command is unchanged; explicit commands and seek events still apply.
 - Demo: `server/deploy/demo.sh` explicitly targets the public ee-lte-1 demo namespace
   and development registry (amd64 build and scheduling), then runs Skaffold's `demo` profile. That profile
   uses `chart/demo.yaml` and private `chart/values-demo.yaml`, never local values.
-  The demo's `persistentWorkloads` switches media/state services to one-replica
-  StatefulSets (required by this k3s cluster's storage admission), disables
-  transcode disk caches, and opts into `allowAllUsers`. OIDC and per-user ownership
+  The demo disables transcode disk caches and opts into `allowAllUsers`. OIDC and per-user ownership
   remain enforced. Demo queue state uses `/data/demo-players.json`, preserving
   the incompatible legacy state on its PVC. `server/cmd/demoseed` is shipped in the indexer image and runs as an
-  init container in the indexer Pod with UID/GID 1000, sharing the media PVC.
+  init container in the catalog Pod with UID/GID 1000, sharing the media PVC.
   Initialization finishes before the first scan; inotify remains the only ongoing
   change detection. Do not add periodic rescans for the demo. Its embedded manifest pins sizes,
   checksums, provenance and licenses; unique hidden partials are atomically published without replacement after
   verification. Three download workers bound parallelism. It never overwrites existing media. The import stays
-  inside the indexer Pod and never writes sidecars.
+  inside the catalog Pod and never writes sidecars.
 - Legacy `server/deploy/build.sh` uses Kaniko in `$KUBE_CONTEXT`/`$NAMESPACE` and
   `chart/values-demo.yaml`. It uploads context as a ConfigMap, avoiding
-  `kubectl exec`. Partial builds change only selected deployment images.
+  `kubectl exec`. Partial builds change only selected workload container images;
+  indexer image updates target the catalog StatefulSet.
   `server/deploy/seed.yaml` seeds sample media.
   Browser playback mechanics have focused Node tests in server/web/media.test.mjs;
   do not recreate legacy tests that forge gateway cookies or mount session keys.

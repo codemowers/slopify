@@ -23,13 +23,17 @@ spec:
 {{- end }}
 ---
 apiVersion: apps/v1
-kind: Deployment
+kind: {{ if gt (int64 $profile.maxBytes) 0 }}StatefulSet{{ else }}Deployment{{ end }}
 metadata:
   name: slopify-{{ $name }}
 spec:
   replicas: 1
+  {{- if gt (int64 $profile.maxBytes) 0 }}
+  serviceName: slopify-{{ $name }}
+  {{- else }}
   strategy:
     type: Recreate
+  {{- end }}
   selector:
     matchLabels:
       app.kubernetes.io/name: slopify

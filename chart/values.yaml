@@ -2,8 +2,6 @@
 allowedUsers: []
 # Explicit opt-in: keep OIDC login but admit every account.
 allowAllUsers: false
-# Use single-replica StatefulSets for services mounting persistent volumes.
-persistentWorkloads: false
 demoSeed:
   enabled: false
 domain: slopify.example.com

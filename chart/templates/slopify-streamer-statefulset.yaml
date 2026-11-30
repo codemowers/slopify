@@ -1,19 +1,14 @@
 apiVersion: apps/v1
-kind: {{ ternary "StatefulSet" "Deployment" .Values.persistentWorkloads }}
+kind: StatefulSet
 metadata:
-  name: slopify-catalog
+  name: slopify-streamer
   labels: &labels
     app.kubernetes.io/name: slopify
-    app.kubernetes.io/component: catalog
+    app.kubernetes.io/component: streamer
 spec:
   replicas: 1
   # Pods mount the node-local media volume; replace them rather than overlap.
-  {{- if .Values.persistentWorkloads }}
-  serviceName: slopify-catalog
-  {{- else }}
-  strategy:
-    type: Recreate
-  {{- end }}
+  serviceName: slopify-streamer
   selector:
     matchLabels: *labels
   template:
@@ -36,14 +31,16 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
-        - name: catalog
-          image: "{{ if .Values.imageRepository }}{{ .Values.imageRepository }}/{{ end }}{{ .Values.images.catalog }}"
+        - name: streamer
+          image: "{{ if .Values.imageRepository }}{{ .Values.imageRepository }}/{{ end }}{{ .Values.images.streamer }}"
           env:
-            {{- include "slopify.apiAuthEnv" . | nindent 12 }}
             - name: MEDIA_ROOT
               value: /media
-            - name: INDEXER_EVENTS_URL
-              value: http://slopify-indexer/v1/events
+            - name: STREAM_SIGNING_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: slopify-keys
+                  key: stream-signing-key
           ports:
             - name: http
               containerPort: 8080
@@ -53,11 +50,11 @@ spec:
               port: http
           resources:
             requests:
-              cpu: 20m
+              cpu: 50m
               memory: 64Mi
             limits:
               cpu: "1"
-              memory: 512Mi
+              memory: 128Mi
           securityContext:
             readOnlyRootFilesystem: true
           volumeMounts:

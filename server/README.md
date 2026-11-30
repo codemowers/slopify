@@ -13,6 +13,11 @@ and choose browser or dedicated speaker outputs.
 - Separate container services for indexing, catalog, streaming, players,
   frontend and transcoding.
 
+In Kubernetes, catalog is the primary container of a single-replica StatefulSet,
+with indexer alongside it sharing one media volume. Only indexer mounts media
+writable. Players, streamer and transcoders with persistent caches also use
+single-replica StatefulSets; frontend and workers without disk caches use Deployments.
+
 ## Deploy
 
 The Helm deployment expects an HTTPS ingress, Passmower's `OIDCClient` controller

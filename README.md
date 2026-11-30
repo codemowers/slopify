@@ -14,6 +14,9 @@ Raspberry Pi or another ALSA device into a network speaker.
 - Offer first-class Raspberry Pi 3/4/5 players and optional laptop audio reception.
 - Deploy small services in containers with Helm and Skaffold.
 
+The Helm chart runs catalog and indexer in one pod with separate containers and
+a shared media volume. Persistent workloads use single-replica StatefulSets.
+
 ## Features
 
 - Folder browsing, search, metadata, queues and output selection in the browser.

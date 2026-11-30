@@ -1,19 +1,14 @@
 apiVersion: apps/v1
-kind: {{ ternary "StatefulSet" "Deployment" .Values.persistentWorkloads }}
+kind: StatefulSet
 metadata:
-  name: slopify-streamer
+  name: slopify-players
   labels: &labels
     app.kubernetes.io/name: slopify
-    app.kubernetes.io/component: streamer
+    app.kubernetes.io/component: players
 spec:
   replicas: 1
-  # Pods mount the node-local media volume; replace them rather than overlap.
-  {{- if .Values.persistentWorkloads }}
-  serviceName: slopify-streamer
-  {{- else }}
-  strategy:
-    type: Recreate
-  {{- end }}
+  # One instance owns the player state and the outputs' event streams.
+  serviceName: slopify-players
   selector:
     matchLabels: *labels
   template:
@@ -31,16 +26,24 @@ spec:
         runAsNonRoot: true
         runAsUser: 65532
         runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
-        - name: streamer
-          image: "{{ if .Values.imageRepository }}{{ .Values.imageRepository }}/{{ end }}{{ .Values.images.streamer }}"
+        - name: players
+          image: "{{ if .Values.imageRepository }}{{ .Values.imageRepository }}/{{ end }}{{ .Values.images.players }}"
           env:
-            - name: MEDIA_ROOT
-              value: /media
+            {{- include "slopify.apiAuthEnv" . | nindent 12 }}
+            - name: PUBLIC_ORIGIN
+              valueFrom:
+                secretKeyRef:
+                  name: oidc-client-slopify-owner-secrets
+                  key: OIDC_CLIENT_ORIGIN
+            - name: STATE_FILE
+              value: {{ .Values.players.stateFile | quote }}
             - name: STREAM_SIGNING_KEY
               valueFrom:
                 secretKeyRef:
@@ -55,24 +58,17 @@ spec:
               port: http
           resources:
             requests:
-              cpu: 50m
-              memory: 64Mi
+              cpu: 20m
+              memory: 32Mi
             limits:
               cpu: "1"
-              memory: 128Mi
+              memory: 256Mi
           securityContext:
             readOnlyRootFilesystem: true
           volumeMounts:
-            - name: media
-              mountPath: /media
-              readOnly: true
+            - name: data
+              mountPath: /data
       volumes:
-        - name: media
-          {{- if .Values.media.hostPath }}
-          hostPath:
-            path: {{ .Values.media.hostPath | quote }}
-            type: Directory
-          {{- else }}
+        - name: data
           persistentVolumeClaim:
-            claimName: {{ default "slopify-media" .Values.media.existingClaim | quote }}
-          {{- end }}
+            claimName: {{ default "slopify-players" .Values.players.existingClaim | quote }}

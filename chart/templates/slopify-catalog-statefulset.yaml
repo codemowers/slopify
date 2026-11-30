@@ -1,24 +1,21 @@
 apiVersion: apps/v1
-kind: {{ ternary "StatefulSet" "Deployment" .Values.persistentWorkloads }}
+kind: StatefulSet
 metadata:
-  name: slopify-indexer
+  name: slopify-catalog
   labels: &labels
     app.kubernetes.io/name: slopify
-    app.kubernetes.io/component: indexer
+    app.kubernetes.io/component: catalog
 spec:
   replicas: 1
-  # Two indexers must never write sidecars at once.
-  {{- if .Values.persistentWorkloads }}
-  serviceName: slopify-indexer
-  {{- else }}
-  strategy:
-    type: Recreate
-  {{- end }}
+  # Only one indexer may write sidecars on the shared media mount.
+  serviceName: slopify-catalog
   selector:
     matchLabels: *labels
   template:
     metadata:
       labels: *labels
+      annotations:
+        kubectl.kubernetes.io/default-container: catalog
     spec:
       {{- with .Values.priorityClassName }}
       priorityClassName: {{ . | quote }}
@@ -28,10 +25,10 @@ spec:
         - name: {{ . | quote }}
       {{- end }}
       securityContext:
-        # The host media directory must allow UID/GID 1000 to write sidecars.
         runAsNonRoot: true
-        runAsUser: 1000
-        runAsGroup: 1000
+        runAsUser: 65532
+        runAsGroup: 65532
+        # Indexer writes sidecars as UID/GID 1000; catalog remains read-only.
         fsGroup: 1000
         fsGroupChangePolicy: OnRootMismatch
       {{- with .Values.nodeSelector }}
@@ -54,15 +51,47 @@ spec:
               cpu: "1"
               memory: 128Mi
           securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
             readOnlyRootFilesystem: true
           volumeMounts:
             - name: media
               mountPath: /media
       {{- end }}
       containers:
+        - name: catalog
+          image: "{{ if .Values.imageRepository }}{{ .Values.imageRepository }}/{{ end }}{{ .Values.images.catalog }}"
+          env:
+            {{- include "slopify.apiAuthEnv" . | nindent 12 }}
+            - name: MEDIA_ROOT
+              value: /media
+            - name: INDEXER_EVENTS_URL
+              value: http://127.0.0.1:8081/v1/events
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          securityContext:
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: media
+              mountPath: /media
+              readOnly: true
         - name: indexer
           image: "{{ if .Values.imageRepository }}{{ .Values.imageRepository }}/{{ end }}{{ .Values.images.indexer }}"
           env:
+            - name: LISTEN_ADDR
+              value: ":8081"
             - name: MEDIA_ROOT
               value: /media
             # Leave headroom for concurrent ffprobe subprocesses.
@@ -73,24 +102,24 @@ spec:
             - name: METRICS_LISTEN_ADDR
               value: {{ printf ":%v" .Values.indexer.metrics.port | quote }}
           ports:
-            - name: http
-              containerPort: 8080
+            - name: indexer-http
+              containerPort: 8081
             - name: metrics
               containerPort: {{ .Values.indexer.metrics.port }}
           startupProbe:
             httpGet:
               path: /healthz
-              port: http
+              port: indexer-http
             periodSeconds: 2
             failureThreshold: 30
           readinessProbe:
             httpGet:
               path: /readyz
-              port: http
+              port: indexer-http
           livenessProbe:
             httpGet:
               path: /healthz
-              port: http
+              port: indexer-http
           resources:
             requests:
               cpu: 20m
@@ -99,6 +128,8 @@ spec:
               cpu: "1"
               memory: 512Mi
           securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
             readOnlyRootFilesystem: true
           volumeMounts:
             - name: media

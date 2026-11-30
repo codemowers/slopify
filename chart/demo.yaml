@@ -3,7 +3,6 @@ allowAllUsers: true
 frontendStrategy: Recreate
 nodeSelector:
   kubernetes.io/arch: amd64
-persistentWorkloads: true
 players:
   stateFile: /data/demo-players.json
 demoSeed:
