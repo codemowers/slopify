@@ -360,6 +360,9 @@ once heard; the chart fills adjoining windows and leaves real gaps visible.
 without a server: validate lists only DAMAGED/FAIL files (`-v` adds clean ones) with each
 damaged section's time, byte offset and length; play writes through the normal ALSA path
 (or null). Keep them; use them to separate damaged originals from decoder bugs.
+FLAC originals give the library only signature plus STREAMINFO; other metadata
+blocks, including embedded artwork, are skipped by header length and never read
+before the first frame.
 Decoders report damage through `audiodec.Options.Report` (`Issue`: resync or truncated). FLAC
 resynchronises on the next frame whose CRC-8 and CRC-16 match and fills the gap with exactly
 the silence its frame numbers imply, so duration and seeking stay correct; its seek bisects

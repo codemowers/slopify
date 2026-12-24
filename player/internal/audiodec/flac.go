@@ -3,6 +3,7 @@
 package audiodec
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -13,11 +14,12 @@ import (
 )
 
 const (
-	flacBufferSize  = 64 << 10
-	flacScanChunk   = 64 << 10
-	flacBisectSpan  = 256 << 10 // bytes below which a seek walks frames rather than bisecting
-	flacMaxGapSecs  = 600       // a resync never fills more silence than this
-	flacMaxSkipRead = 1 << 30   // bytes a resync may scan, bounding pathological files
+	flacStreamInfoSize = 34 // STREAMINFO body, fixed by the format
+	flacBufferSize     = 64 << 10
+	flacScanChunk      = 64 << 10
+	flacBisectSpan     = 256 << 10 // bytes below which a seek walks frames rather than bisecting
+	flacMaxGapSecs     = 600       // a resync never fills more silence than this
+	flacMaxSkipRead    = 1 << 30   // bytes a resync may scan, bounding pathological files
 )
 
 // flacDecoder decodes frames itself over a positioned reader, so that damaged data
@@ -44,7 +46,21 @@ type flacDecoder struct {
 }
 
 func openFLAC(r io.ReadSeeker, audio int64, opts Options) (Decoder, error) {
-	stream, err := flac.NewSeek(r)
+	// Frames are parsed here from dataStart, so the library needs only STREAMINFO.
+	// Handing it the whole file would read every metadata block first, including
+	// embedded artwork, delaying playback by megabytes over a slow link.
+	var head [4 + 4 + flacStreamInfoSize]byte
+	if _, err := r.Seek(audio, io.SeekStart); err != nil {
+		return nil, err
+	}
+	if _, err := io.ReadFull(r, head[:]); err != nil {
+		return nil, fmt.Errorf("flac: %w", err)
+	}
+	if head[4]&0x7f != 0 {
+		return nil, errors.New("flac: first metadata block is not STREAMINFO")
+	}
+	head[4] |= 0x80 // mark it the last block the library sees
+	stream, err := flac.New(bytes.NewReader(head[:]))
 	if err != nil {
 		return nil, fmt.Errorf("flac: %w", err)
 	}
