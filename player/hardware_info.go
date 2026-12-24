@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/codemowers/slopify/player/internal/cleantext"
+	"github.com/codemowers/slopify/internal/cleantext"
 )
 
 func hardwareDescription() string {

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/codemowers/slopify/player/internal/cleantext"
+	"github.com/codemowers/slopify/internal/cleantext"
 	"golang.org/x/sys/unix"
 )
 

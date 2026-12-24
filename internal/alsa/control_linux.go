@@ -13,7 +13,7 @@ import (
 	"strings"
 	"unsafe"
 
-	"github.com/codemowers/slopify/player/internal/linuxioctl"
+	"github.com/codemowers/slopify/internal/linuxioctl"
 	"golang.org/x/sys/unix"
 )
 
@@ -330,6 +330,16 @@ func (m *Mixer) write(name string, kind int32, v int) error {
 	}
 	return nil
 }
+
+// Choice and SetChoice use the position in the list of an enumerated control.
+func (m *Mixer) Choice(name string) (int, error) {
+	v, err := m.read(name, elemEnumerated)
+	if err != nil {
+		return 0, err
+	}
+	return v[0], nil
+}
+func (m *Mixer) SetChoice(name string, item int) error { return m.write(name, elemEnumerated, item) }
 
 func (m *Mixer) Values(name string) ([]int, error)   { return m.read(name, elemInteger) }
 func (m *Mixer) SetValue(name string, v int) error   { return m.write(name, elemInteger, v) }

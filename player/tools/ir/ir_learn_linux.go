@@ -11,7 +11,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/codemowers/slopify/player/internal/linuxioctl"
+	"github.com/codemowers/slopify/internal/linuxioctl"
 	"golang.org/x/sys/unix"
 )
 

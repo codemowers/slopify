@@ -13,7 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/codemowers/slopify/player/internal/alsa"
+	"github.com/codemowers/slopify/internal/alsa"
 	"github.com/codemowers/slopify/player/internal/audiodec"
 	"github.com/codemowers/slopify/player/internal/rtp"
 )

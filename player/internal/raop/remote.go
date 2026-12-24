@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"github.com/codemowers/slopify/player/internal/cleantext"
+	"github.com/codemowers/slopify/internal/cleantext"
 	"io"
 	"net/http"
 	"net/netip"

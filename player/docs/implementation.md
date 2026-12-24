@@ -205,7 +205,7 @@ stored mappings and explains the custom-kernel and receiver-overlay requirements
 | Path | Contents |
 |---|---|
 | `.` | Main package and the speaker page in `ui/` |
-| `internal/alsa` | Pure-Go PCM and mixer access |
+| `../internal/alsa` | Pure-Go PCM and mixer access |
 | `internal/audiodec` | Integer FLAC, WAV and MP3 decoders, a float Ogg Vorbis decoder and an ALAC packet decoder |
 | `internal/pulse` | Playback-only Pulse native-protocol server |
 | `internal/esound` | Playback-only ESound server |

@@ -14,8 +14,8 @@ import (
 	"strings"
 	"unsafe"
 
-	"github.com/codemowers/slopify/player/internal/cleantext"
-	"github.com/codemowers/slopify/player/internal/linuxioctl"
+	"github.com/codemowers/slopify/internal/cleantext"
+	"github.com/codemowers/slopify/internal/linuxioctl"
 	"golang.org/x/sys/unix"
 )
 
@@ -382,7 +382,7 @@ func (c *PCM) WriteFrames(data []byte) (underruns int, err error) {
 	return underruns, nil
 }
 
-// ReadFrames fills data with captured frames; it exists for loopback tests.
+// ReadFrames fills data with captured frames. A lost sample is an error.
 func (c *PCM) ReadFrames(data []byte) (int, error) {
 	x := xferi{buf: unsafe.Pointer(&data[0]), frames: uintptr(len(data) / c.frameLen)}
 	if err := ioctl(c.fd, iocReadI, unsafe.Pointer(&x)); err != nil {

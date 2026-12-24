@@ -9,7 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"github.com/codemowers/slopify/player/internal/cleantext"
+	"github.com/codemowers/slopify/internal/cleantext"
 	"io"
 	"log/slog"
 	"net"

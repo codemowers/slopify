@@ -16,7 +16,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"github.com/codemowers/slopify/player/internal/alsa"
+	"github.com/codemowers/slopify/internal/alsa"
 	"github.com/codemowers/slopify/player/internal/esound"
 	"github.com/codemowers/slopify/player/internal/raop"
 	"github.com/codemowers/slopify/player/internal/receiverconfig"

@@ -63,7 +63,8 @@ User instructions take precedence over these defaults.
 - `appliance/`: OpenWrt Image Builder, LuCI files, profiles and experimental
   source builds. These build the player; Go playback stays in `player/`.
 - Root `chart/` contains the deployable Helm chart.
-- Root `internal/httpx` and `internal/volume` are shared. Keep one root Go module.
+- Root `internal/` packages are shared: `httpx` and `volume` with the servers; `alsa`,
+  `linuxioctl` and `cleantext` for programs that use the sound card. Keep one root Go module.
 - READMEs explain the product, goals, features and getting started. Detailed
   operation/design belongs in each component’s `docs/`; implementation rules
   belong in AGENTS.md.
@@ -224,7 +225,7 @@ exact output, so it decodes in float32, rounds and saturates once to S32, and is
 against ffmpeg with a tolerance. Mono/stereo only (surround order is not remapped); its seek
 scans page headers from the start. Ogg Opus/FLAC are unsupported. MP3 has no bit-exact definition,
 so its accuracy is a measured tolerance; intensity stereo and mixed blocks have no
-vectors yet. Output is `player/internal/alsa` (pure-Go ioctls, hw: devices, no conversion,
+vectors yet. Output is `internal/alsa` (pure-Go ioctls, hw: devices, no conversion,
 exclusive use) or null. Mixer controls use the same package, never amixer. Verify with
 `SLOPIFY_TEST_ALSA_LOOPBACK=Loopback` on an idle snd-aloop card, and
 `SLOPIFY_TEST_ALSA_CONTROL=card:Name`, which only rewrites current values.
@@ -407,8 +408,8 @@ playing (including this device's paced, unheard stream). Automatic selection of 
 never resumes a paused queue; an explicit pin sends `play-if-sole-output`, under the same checks. If detached after output expiry, an explicit Slopify pin rejoins only this speaker to its owner’s queue, preserving other outputs and ongoing playback, just like the physical play/pause button. The card shows “Not joined to queue” instead of a stale paused state. No receiver inventory goes to the server.
 
 Everything specific to the device player lives in `player/`: the main package, its
-`internal/` packages, `server/deploy/`, `desktop/` and `openwrt/`. Server images never copy it.
-Only `internal/httpx` and `internal/volume` are shared with the servers.
+`internal/` packages. Server images never copy it. Only `internal/httpx` and
+`internal/volume` are shared with the servers.
 
 The Pi and Cubietruck OpenWrt profiles include onboard Wi-Fi drivers, board firmware and WPA/LuCI
 support. Keep Pi `disable-wifi` absent and preserve configured radios in network
@@ -1164,7 +1165,7 @@ Native codec opt-out tags are `no_flac`, `no_wav`, `no_mp3`, `no_vorbis`,
 `no_alac`. Disabled factories return ErrUnsupported with a build-time explanation;
 raw PCM remains available. MIPS soft-float feature tags automatically omit Vorbis.
 Keep codec-specific imports/tables behind the same constraints, including generated
-MP3 tables. `player/internal/linuxioctl` translates generic read/write directions
+MP3 tables. `internal/linuxioctl` translates generic read/write directions
 into the MIPS ABI; ALSA and LIRC share it. Linux control structs use native byte
 order; PCM payload byte order remains explicit. GL router image profiles use
 GOMIPS=softfloat and smaller UCI read-ahead/memory targets for their 128 MB RAM.

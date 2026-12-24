@@ -3,8 +3,7 @@ FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY internal/httpx/ ./internal/httpx/
-COPY internal/volume/ ./internal/volume/
+COPY internal/ ./internal/
 COPY player/ ./player/
 ARG PLAYER_VERSION=dev
 ARG PLAYER_REVISION

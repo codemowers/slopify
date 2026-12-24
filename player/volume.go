@@ -6,8 +6,8 @@ import (
 	"errors"
 	"sync"
 
+	"github.com/codemowers/slopify/internal/alsa"
 	"github.com/codemowers/slopify/internal/volume"
-	"github.com/codemowers/slopify/player/internal/alsa"
 )
 
 type mixer struct {

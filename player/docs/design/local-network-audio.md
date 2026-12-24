@@ -54,7 +54,7 @@ flowchart LR
 | RTP | `player/internal/rtp` | Multicast receiver for L16 and L24 sessions announced over SAP |
 | AirPlay | `player/internal/raop`, `player/raop_source.go` | RTSP negotiation, ALAC over UDP, metadata and DACP control |
 | Originals | `player/native.go`, `player/internal/audiodec` | Native decoding, prefetch and gapless playback; Vorbis uses floating point |
-| Output | `player/internal/alsa` | Pure-Go PCM and mixer access through kernel ioctls |
+| Output | `internal/alsa` | Pure-Go PCM and mixer access through kernel ioctls |
 | Speaker page | `player/localui.go`, `player/ui/` | Status over SSE, selection, volume, sender setup, `/metrics` |
 
 Earlier versions used PipeWire with WirePlumber policy, patches and a native Go client.

@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/codemowers/slopify/player/internal/alsa"
+	"github.com/codemowers/slopify/internal/alsa"
 )
 
 // fakeOutput records what reaches the device, and how often it was opened.
