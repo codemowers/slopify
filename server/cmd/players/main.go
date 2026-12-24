@@ -43,6 +43,12 @@ func main() {
 		dirty:   make(chan struct{}, 1),
 		signer:  signedurl.New(httpx.Env("STREAM_SIGNING_KEY")),
 	}
+	grace, err := time.ParseDuration(httpx.EnvOr("ADVANCE_GRACE", "10s"))
+	if err != nil || grace < 0 || grace > time.Minute {
+		slog.Error("ADVANCE_GRACE must be a duration from 0s to 1m", "err", err)
+		os.Exit(1)
+	}
+	s.advanceGrace = grace
 	if err := s.load(); err != nil {
 		slog.Error("loading players", "err", err)
 		os.Exit(1)

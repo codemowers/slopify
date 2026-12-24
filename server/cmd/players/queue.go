@@ -105,7 +105,54 @@ func (s *store) sendQueue(q *Player) {
 
 // Natural forward advancement preserves the LAN transport's continuity tag.
 // Explicit commands, including seeks and repeat wraps, use sendQueue instead.
-func (s *store) sendQueueContinuous(q *Player) {
+func (s *store) sendQueueContinuous(q *Player) { s.fanOut(q, nil) }
+
+// advanceQueue sends natural forward advancement after the primary output heard
+// the end of entry from. Outputs are not sample-synchronized: a secondary output
+// still playing from may be seconds behind, with the next track already decoding
+// gaplessly. Moving it on now would restart that track, so it keeps from until it
+// reports its own end or advanceGrace passes. Any other queue change releases it.
+func (s *store) advanceQueue(q *Player, from uint64) {
+	var held map[string]bool
+	if s.advanceGrace > 0 {
+		for _, id := range queueOutputs(q) {
+			if p := s.players[id]; p != nil && id != q.OutputID && p.Current == from && p.State == Playing && p.reachable() {
+				if held == nil {
+					held = map[string]bool{}
+				}
+				held[id] = true
+			}
+		}
+	}
+	s.fanOut(q, held)
+	for id := range held {
+		p := s.players[id]
+		var timer *time.Timer
+		timer = time.AfterFunc(s.advanceGrace, func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if p.advanceHold == timer && s.players[p.ID] == p {
+				if q := s.outputQueue(p.ID); q != nil {
+					s.releaseAdvance(p, q)
+				} else {
+					p.advanceHold = nil
+				}
+			}
+		})
+		p.advanceHold = timer
+	}
+}
+
+// releaseAdvance ends an output's hold, moving it to the queue's current state.
+func (s *store) releaseAdvance(p, q *Player) {
+	p.advanceHold.Stop()
+	p.advanceHold = nil
+	s.copyPlayback(p, q)
+	p.Version++
+	s.publish(p)
+}
+
+func (s *store) fanOut(q *Player, held map[string]bool) {
 	s.selectPrimary(q)
 	q.Connected = s.outputsAvailable(q)
 	if !q.Connected {
@@ -117,6 +164,13 @@ func (s *store) sendQueueContinuous(q *Player) {
 	}
 	for _, id := range queueOutputs(q) {
 		if p := s.players[id]; p != nil {
+			if held[id] {
+				continue
+			}
+			if p.advanceHold != nil {
+				p.advanceHold.Stop()
+				p.advanceHold = nil
+			}
 			s.copyPlayback(p, q)
 			p.Version++
 			// Publish without feeding this output's snapshot back into q.

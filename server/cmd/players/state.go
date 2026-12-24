@@ -147,6 +147,9 @@ type Player struct {
 	leaving              bool      // the tab reported it is closing
 	connectionGeneration uint64
 	disconnect           func() // ends a device's event stream
+	// advanceHold is set while this output may finish the track the primary
+	// output already finished, before it is moved on (see advanceQueue).
+	advanceHold *time.Timer
 }
 
 type message struct {
@@ -162,6 +165,9 @@ type store struct {
 	file    string
 	dirty   chan struct{}
 	signer  *signedurl.Signer
+	// advanceGrace is how long a secondary output still playing a track may take
+	// to finish it after the primary output has moved on; zero disables it.
+	advanceGrace time.Duration
 }
 
 var (
@@ -799,6 +805,9 @@ func (s *store) reportLocked(id string, r report) error {
 	q := s.outputQueue(id)
 	// Only the primary output advances the shared queue or corrects its clock.
 	if q != nil && q.OutputID != id && r.Ended {
+		if p.advanceHold != nil {
+			s.releaseAdvance(p, q) // it finished the held track: follow the queue now
+		}
 		return nil
 	}
 	oldState, oldCurrent := p.State, p.Current
@@ -833,7 +842,7 @@ func (s *store) reportLocked(id string, r report) error {
 	s.changed(p)
 	if q != nil && q.OutputID == id && (oldState != p.State || oldCurrent != p.Current) {
 		if r.Ended && oldState == Playing && p.State == Playing && p.index(p.Current) > p.index(oldCurrent) {
-			s.sendQueueContinuous(q)
+			s.advanceQueue(q, oldCurrent)
 		} else {
 			s.sendQueue(q)
 		}

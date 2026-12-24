@@ -723,6 +723,10 @@ the queue command is unchanged; explicit commands and seek events still apply.
   the queue or removing its playing item must not interrupt playback.
 - Users can select multiple outputs. One primary output advances the queue.
   This is shared control, not clock- or sample-synchronized multiroom audio.
+  On natural advance, secondary outputs still playing the finished entry keep
+  it until they report their own end or `ADVANCE_GRACE` (default 10s, 0–1m,
+  0 disables) passes, so a slower device's gapless next track is not restarted.
+  Any other queue fan-out, including explicit commands, releases the hold.
 - Selected outputs are pins that lapse (`server/cmd/players/pins.go`): once the queue
   has been stopped for an output's `outputKeep` minutes (default 30, 0 = always)
   it is deselected, so a later Play cannot wake a sleeping room. Nothing lapses
@@ -1001,6 +1005,7 @@ the queue command is unchanged; explicit commands and seek events still apply.
 | `TRANSCODE_CONCURRENCY` | transcoder | `2` |
 | `INDEXER_PROBE_WORKERS`, `INDEXER_REPROBE` | indexer | `2`, `false` |
 | `STATE_FILE` | players | `/data/players.json` |
+| `ADVANCE_GRACE` | players | `10s`; secondary outputs' time to finish a track the primary finished |
 | `SLOPIFY_SERVER`, `SLOPIFY_NAME`, `SLOPIFY_OUTPUT` | device | URL (empty with `-local-listen`: LAN sources only), hostname, `aplay:hw:0,0` |
 | `SLOPIFY_TOKEN_FILE` or `SLOPIFY_TOKEN` | device | persistent token file or explicit token |
 
