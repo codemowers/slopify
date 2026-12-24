@@ -1,0 +1,18 @@
+#!/bin/sh
+# Measures the speakers in the background: room-measure start <microphone>|stop|apply
+set -eu
+card="$(uci -q get slopify.dsp.card || echo sndrpihifiberry)"
+pid=/var/run/slopify-room.pid
+case "${1:-}" in
+start)
+	[ "$#" -eq 2 ] || exit 2
+	case "$2" in ''|*[!A-Za-z0-9_-]*) echo "Unknown microphone" >&2; exit 2 ;; esac
+	[ -r "/proc/asound/$2/id" ] || { echo "The microphone is not connected" >&2; exit 1; }
+	start-stop-daemon -S -b -m -p "$pid" -x /usr/bin/slopify-room -- measure -card "$card" -mic "$2" >/dev/null 2>&1 ||
+		{ echo "A measurement is already running" >&2; exit 1; } ;;
+stop)
+	start-stop-daemon -K -p "$pid" -x /usr/bin/slopify-room -s TERM >/dev/null 2>&1 || true ;;
+apply)
+	exec /usr/bin/slopify-room apply -card "$card" ;;
+*) exit 2 ;;
+esac

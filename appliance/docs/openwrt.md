@@ -154,6 +154,80 @@ cannot add a kernel feature that was never built. LuCI keeps **IR receive
 stored mappings are preserved when booting a release image. Standard USB/media
 keys continue to work independently of GPIO IR.
 
+#### HiFiBerry DSP boards
+
+The same Pi image serves the Amp2, Amp4 and Beocreate. For a Beocreate, choose
+`hifiberry-dac` under **HAT** in LuCI and reboot. Tried on a Pi 3B+ with
+one speaker.
+
+The image enables SPI and makes BCM27 an input with pull-up. On a Beocreate that
+pin is MUTE, so the amplifiers should start muted; check that before connecting
+speakers. On the Amp4 example it is the push button. To share wiring between the
+boards, move the button to BCM5 (pin 29, ground on pin 30) and leave BCM17 and
+BCM22 free. Encoder (BCM23/24), IR receiver (BCM25) and IR output (BCM26) do not
+clash.
+
+On a Beocreate, the `slopify-dsp` service runs a
+[CamillaDSP configuration](../../dsp/README.md#compiling-a-speaker-configuration)
+on the DSP and unmutes the amplifiers once it works. The default is plain stereo
+on both amplifier pairs, for a full-range speaker. Edit
+`/etc/slopify-dsp/speaker.yml` for yours, with tweeters disconnected, then:
+
+```sh
+slopify-dspc compile /etc/slopify-dsp/speaker.yml   # check it first
+uci set slopify.dsp.enabled=1
+uci set slopify.player.volume_control=DSP
+uci set slopify.player.card=sndrpihifiberry
+uci set slopify.player.volume_initial=25        # -36 dB; the default 10 is silence
+uci commit slopify
+/etc/init.d/slopify-dsp restart && /etc/init.d/slopify-player restart
+```
+
+It adds `DSP` (volume and mute) and the knobs listed in `slopify.dsp.knob` to the
+sound card, by default `Bass` and `Treble` (±10 dB, remembered). Each is a filter of
+that name in the speaker file; keep both filters, or change the list. Any
+single filter with a gain can be one, such as `sub=-20:0` for a subwoofer level,
+so Slopify, `alsamixer` and `amixer` can use them. The volume starts at
+`slopify.dsp.volume` dB. The supplied
+speaker file also has `Loudness`, from 0 (off) to 10: more bass and treble at low
+volume, none from -20 dB up. A speaker file kept from an older image needs that filter
+added from `examples/stereo.yml`. `Balance`
+(±12 dB, positive is right) covers all outputs; it and the output levels are left out at 192000 Hz. For
+four full-range speakers, `examples/stereo-bass.yml` with `slopify.dsp.crossover` set to
+`bass_only,no_bass=40:200` plays the bass on the 60 W outputs and adds a `Crossover`
+selector: off, or 40 to 200 Hz. Each output pair the speaker file uses also gets
+a level of ±12 dB (`Speaker AB`, `Speaker CD`, `SPDIF`, `I2S2`, `I2S3`) and a delay in steps of 0.1 ms, 3.4 cm of distance: `Speaker AB Delay`,
+`Speaker CD Delay`, `SPDIF Delay`, `I2S2 Delay` and `I2S3 Delay`. Leave the slowest
+output at 0 and delay the others to match. All use one stereo buffer that fills
+the free memory, about 130 ms by default. Your board may have more: with speakers
+off, stop the service, run `slopify-dsp probe`, set `slopify.dsp.memory` to the
+smaller number of the two and start it again.
+
+`slopify.dsp.rate` is the rate the DSP works at: 48000 (default), 96000 or 192000.
+Inputs are converted to it. A higher rate halves or quarters the instructions
+and the longest delay, and the S/PDIF output is off at 192000. **192000 has not been
+tried on a board**; 96000 is in use on one.
+
+**Speaker setup** in the Slopify page of LuCI measures the speakers with a USB microphone
+in about a minute, and suggests the delay and level of each pair. Apply sets the
+knobs. Playback stops meanwhile.
+
+The image includes the compiler, so a changed speaker file needs only a restart of
+the service. `/etc/slopify-dsp/examples` has files to start from.
+
+If the DSP is reset or fails, the service mutes the
+amplifiers and loads the program again. Do not drive BCM27 for anything else.
+
+[`slopify-dspc`](../../dsp/README.md) makes boot images and `slopify-dsp`
+loads them into the DSP's RAM by hand, with the service stopped. It never writes the EEPROM; a power cycle restores
+the stored program:
+
+```sh
+slopify-dsp status
+slopify-dsp load boot.bin
+slopify-dsp read 0x0018      # a parameter, for example the volume
+```
+
 ### Experimental ARM64 Pi source build
 
 **Previous Pi 3 RT build has a known boot failure on a Pi 3B+: kernel crashes

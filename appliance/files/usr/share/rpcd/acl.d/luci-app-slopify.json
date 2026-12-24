@@ -11,6 +11,9 @@
 				],
 				"/usr/libexec/slopify/ir-info": [
 					"exec"
+				],
+				"/usr/libexec/slopify/room-info": [
+					"exec"
 				]
 			},
 			"uci": [
@@ -24,6 +27,9 @@
 					"exec"
 				],
 				"/usr/libexec/slopify/ir-learn": [
+					"exec"
+				],
+				"/usr/libexec/slopify/room-measure": [
 					"exec"
 				]
 			},

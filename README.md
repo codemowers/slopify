@@ -37,6 +37,7 @@ UI stays focused on volume, mute, playback and input selection.
 - [Server](server/README.md): deploy the library and browser UI.
 - [Player](player/README.md): connect a Linux audio output.
 - [Appliance](appliance/README.md): Raspberry Pi 3/4/5 OpenWrt images.
+- [DSP](dsp/README.md): crossovers and equalisers on a HiFiBerry Beocreate.
 - [Desktop](desktop/README.md): control speakers from GNOME.
 
 Version tags publish a GitHub Release with player binaries, Pi images, checksums
@@ -52,5 +53,5 @@ Component guides in `server/docs/`, `player/docs/`, `desktop/docs/` and
 The [Amp2 rotary example](appliance/docs/hifiberry-amp2/README.md)
 and [Amp4 IR receiver example](appliance/docs/hifiberry-amp4/README.md) describe two speaker setups.
 
-The repository has separate `server/`, `player/`, `desktop/` and `appliance/`
-components, with one Go module and shared HTTP and volume helpers in `internal/`.
+The repository has separate `server/`, `player/`, `desktop/`, `dsp/` and
+`appliance/` components, with one Go module and shared packages in `internal/`.

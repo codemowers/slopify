@@ -1,0 +1,119 @@
+# Beocreate with four full-range speakers: bass on the 60 W outputs (A and B, the
+# lower terminals), the rest on the 30 W outputs (C and D, the upper ones).
+# Speakers get less below 30 Hz; raise that for a small speaker.
+# The crossover can be off: do not connect a tweeter on its own.
+title: Stereo with bass on the strong amplifiers
+
+mixers:
+  outputs:
+    channels:
+      in: 2
+      out: 10
+    labels:
+      - A
+      - B
+      - C
+      - D
+      - S/PDIF left
+      - S/PDIF right
+      - I2S OUT2 left
+      - I2S OUT2 right
+      - I2S OUT3 left
+      - I2S OUT3 right
+    mapping:
+      - dest: 0
+        sources:
+          - channel: 0
+      - dest: 1
+        sources:
+          - channel: 1
+      - dest: 2
+        sources:
+          - channel: 0
+      - dest: 3
+        sources:
+          - channel: 1
+      - dest: 4
+        sources:
+          - channel: 0
+      - dest: 5
+        sources:
+          - channel: 1
+      - dest: 6
+        sources:
+          - channel: 0
+      - dest: 7
+        sources:
+          - channel: 1
+      - dest: 8
+        sources:
+          - channel: 0
+      - dest: 9
+        sources:
+          - channel: 1
+
+filters:
+  # Neutral until turned; the slopify-dsp service makes these ALSA knobs.
+  bass:
+    type: Biquad
+    parameters:
+      type: Lowshelf
+      freq: 100
+      slope: 6
+      gain: 0
+  treble:
+    type: Biquad
+    parameters:
+      type: Highshelf
+      freq: 4000
+      slope: 6
+      gain: 0
+  # More bass and treble at low volume, where ears hear less of them: nothing at
+  # -20 dB and above, all of it at -40 dB and below. The service adds a knob for
+  # the amount. Lower reference_level if it already sounds right at -20 dB.
+  loudness:
+    type: Loudness
+    parameters:
+      reference_level: -20
+      low_boost: 8
+      high_boost: 5
+  # Below and above the crossover. With "-crossover bass_only,no_bass=40:200" the
+  # service adds a selector that moves both, or turns them off.
+  bass_only:
+    type: BiquadCombo
+    parameters:
+      type: LinkwitzRileyLowpass
+      freq: 60
+      order: 4
+  no_bass:
+    type: BiquadCombo
+    parameters:
+      type: LinkwitzRileyHighpass
+      freq: 60
+      order: 4
+  no_rumble:
+    type: BiquadCombo
+    parameters:
+      type: ButterworthHighpass
+      freq: 30
+      order: 2
+
+pipeline:
+  - type: Filter
+    channels: [0, 1]
+    names:
+      - bass
+      - treble
+      - loudness
+  - type: Mixer
+    name: outputs
+  - type: Filter
+    channels: [0, 1]
+    names:
+      - no_rumble
+      - bass_only
+  - type: Filter
+    channels: [2, 3]
+    names:
+      - no_rumble
+      - no_bass

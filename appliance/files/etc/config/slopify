@@ -74,3 +74,21 @@ config player 'player'
 # Pin every CPUFreq policy to the board's minimum supported frequency.
 config cpu 'cpu'
 	option minimum '1'
+
+# HiFiBerry Beocreate (Raspberry Pi images): runs the CamillaDSP configuration
+# in "speaker" on its DSP. Set player.volume_control to DSP to use its volume.
+config dsp 'dsp'
+	option enabled '0'
+	option speaker '/etc/slopify-dsp/speaker.yml'
+	option volume '-40'
+	# Filters of the speaker file whose gain becomes a knob, with a range in dB.
+	list knob 'bass=-10:10'
+	list knob 'treble=-10:10'
+	# Filters that a crossover selector tunes together or turns off, with a range
+	# in Hz. For examples/stereo-bass.yml: 'bass_only,no_bass=40:200'
+	option crossover ''
+	# Sample rate of the DSP: 48000, 96000 or 192000. S/PDIF out stops at 96000.
+	option rate '48000'
+	# DSP memory per bank in words, if more than the 8192 every ADAU1451 has.
+	# "slopify-dsp probe" tests it. More memory allows longer output delays.
+	option memory ''

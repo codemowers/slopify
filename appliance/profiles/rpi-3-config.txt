@@ -7,3 +7,14 @@ dtoverlay=disable-bt
 #dtoverlay=gpio-key,gpio=25,active_low=1,gpio_pull=up,keycode=164,label=SlopifyPlayPause
 # IR output on BCM17. Not on a Beocreate, where BCM17 resets the DSP.
 #dtoverlay=gpio-ir-tx,gpio_pin=17
+# SPI on BCM7-11 for the DSP on a Beocreate or DSP add-on.
+dtparam=spi=on
+# BCM27 is MUTE on a Beocreate (high = muted) and a push button on the Amp4
+# example. An input with pull-up asks for mute and is safe with a button.
+# On a Beocreate the slopify-dsp service drives it once the DSP program works.
+gpio=27=ip,pu
+# Amp4-style inputs that also fit a Beocreate: button on BCM5 (pin 29, ground on
+# pin 30). Do not wire a button to BCM27 or IR output to BCM17 on that board.
+#dtoverlay=rotary-encoder,pin_a=23,pin_b=24,relative_axis=1,linux_axis=0
+#dtoverlay=gpio-ir,gpio_pin=25
+#dtoverlay=gpio-key,gpio=5,active_low=1,gpio_pull=up,keycode=164,label=SlopifyPlayPause

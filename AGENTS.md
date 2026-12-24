@@ -63,8 +63,10 @@ User instructions take precedence over these defaults.
 - `appliance/`: OpenWrt Image Builder, LuCI files, profiles and experimental
   source builds. These build the player; Go playback stays in `player/`.
 - Root `chart/` contains the deployable Helm chart.
+- `dsp/`: the DSP compiler (`cmd/slopify-dspc`), loader and service (`cmd/slopify-dsp`), their
+  internal packages, examples and docs. Must not import `player/`, nor the player it.
 - Root `internal/` packages are shared: `httpx` and `volume` with the servers; `alsa`,
-  `linuxioctl` and `cleantext` for programs that use the sound card. Keep one root Go module.
+  `linuxioctl` and `cleantext` between `player/` and `dsp/`. Keep one root Go module.
 - READMEs explain the product, goals, features and getting started. Detailed
   operation/design belongs in each component’s `docs/`; implementation rules
   belong in AGENTS.md.
@@ -537,6 +539,46 @@ only. `-rotary-input` separately opts one device into REL_X volume. Expose carri
 LIRC advertises the relevant capability; GPIO demodulator frequency is fixed
 by hardware. Never invent a map for an unverified remote model, enable GPIO
 pins automatically, decode IR in the player or add a listener for setup.
+
+`dsp/` holds everything for the Beocreate class of DSP boards.
+`dsp/cmd/slopify-dspc` is an offline, reverse-engineered ADAU145x/146x program
+disassembler/assembler/emulator, separate from the player. Every
+encoding must round-trip losslessly; keep unknown fields visible as `alu`/`op64`
+rather than guessing names, and record evidence in `dsp/docs/instruction-set.md`. `run` must stop at
+instructions it does not understand. Emulator agreement is not hardware verification. Volume stays the last step before the outputs. Measure
+a changed compiler on the chip with the amplifiers muted, at the `outputs` words, before anyone hears it. Never commit
+SigmaStudio exports (mixed licences); `SLOPIFY_DSP_CORPUS` points tests at
+a local collection. `SLOPIFY_DSP_PROFILES` does the same for boot images, which
+must rebuild byte for byte. It must not access a DSP or EEPROM; it only writes files.
+`slopify-dspc compile` accepts CamillaDSP's YAML unchanged (`dsp/internal/camilla`, target-independent:
+parser, filter design, floating-point reference). Keep it a pure subset: unsupported or unknown
+settings are errors, board specifics go elsewhere, example files use indented YAML (not `{ }`), and generated code uses only instruction
+forms seen in published programs. It mutes an input without a clock and blocks DC; keep both, they protect woofers. Compare with the real program through `SLOPIFY_CAMILLADSP`.
+`dsp/cmd/slopify-dsp` is the separate SPI loader: RAM only, never the EEPROM,
+and it verifies memory before starting the core. Both ship in the Pi images, which
+serve Amp2, Amp4 and Beocreate alike: SPI on, and BCM27 (Beocreate MUTE, Amp4 example's
+button) only an input with pull-up. Never drive BCM27 in a shared boot configuration.
+`slopify-dsp serve` (`slopify.dsp`, off by default, Pi images only through `appliance/files-rpi`) is the
+exception: it owns the mute pin while running, starts muted and quiet, unmutes only after the program
+runs, reloads after a DSP fault and mutes on every exit. The pin keeps its level after a process dies.
+It provides `DSP Playback Volume`/`Switch` as ALSA user controls, so the player needs no DSP code. Other
+knobs are ordinary filters in the YAML, named with `-knob` (UCI `slopify.dsp.knob`); never add them to the
+YAML format or hard-code them. The compiler writes a coefficient table per dB, the DSP glides to it.
+`Loudness` is always a knob: its table goes from no boost to all of it, and the service picks the row from
+the volume and the knob (0–10). Keep it equal to CamillaDSP's.
+`-crossover` (UCI `slopify.dsp.crossover`) is one selector for several filters' `freq`, with an off position. Off must
+crossfade to the unfiltered signal: gliding coefficients to "no filter" resonates strongly.
+Output-pair levels (`-output-levels`) multiply with the volume, after the first limit; the service's loudness check includes them.
+`dsp/cmd/slopify-room` measures with a USB microphone, through LuCI's Speaker setup tab (background job, polled, since
+rpcd limits a call to 30 s). It works only through the service's mixer controls: `Measure` overrides the knobs in the service, is
+never saved, and leaves the YAML's own filters in place, as they protect tweeters. Keep one continuous recording with the
+first sweep repeated: separate takes cannot be compared, and clocks drift. Always restore volume, `Measure` and the player.
+`-balance` only attenuates, at the inputs, since outputs need not be left/right pairs.
+Output-pair delays (`-output-delays`) belong to the board, not the YAML: one line per channel before the last
+mixer, shared by all outputs, spread over both memory banks and filling them. `-rate` (UCI `slopify.dsp.rate`) is 48, 96 or 192 kHz: write its registers at every rate, since a
+reload keeps old ones, and scale times with `pace`. 96 kHz was measured muted on a Beocreate, 192 kHz is untested on hardware. The default memory is what the
+data sheet is sure of (8,192 words a bank); a larger `-memory` is per device, after `slopify-dsp probe`. When unpacking files onto a device, never include `/etc` itself with local modes.
+Every image has SPI, I2C and GPIO command-line tools.
 
 `player/deploy/` is the supported Ubuntu 26.04 Pi install: `overlay/` mirrors the root
 filesystem and `install.sh` installs it with the player. Keep this directory free of

@@ -19,6 +19,72 @@ function speakerPage() {
 	return E('p', {}, [ E('a', { href: url, target: '_blank', rel: 'noopener' }, _('Open the speaker page')), ' ', _('for source selection, volume and meters.') ]);
 }
 
+// The speaker measurement runs in the background; the page follows its progress.
+function roomPanel(info) {
+	var root = E('div', {}), busy = false, timer = null;
+	function table(head, rows) {
+		return E('table', { 'class': 'table' }, [ E('tr', { 'class': 'tr table-titles' }, head.map(function(h) { return E('th', { 'class': 'th' }, h); })) ]
+			.concat(rows.map(function(row) { return E('tr', { 'class': 'tr' }, row.map(function(c) { return E('td', { 'class': 'td' }, c); })); })));
+	}
+	function results(result) {
+		var parts = [];
+		if (result.settings)
+			parts.push(E('h4', {}, _('Suggested settings')), table([ _('Outputs'), _('Delay'), _('Level') ], result.settings.map(function(s) {
+				return [ s.pair, _('%s ms (%s cm)').format((s.delay / 10).toFixed(1), Math.round(s.delay * 3.43)), '%s dB'.format(s.level) ];
+			})));
+		parts.push(E('h4', {}, _('Heard at the microphone')), table([ _('Speaker'), _('Later than the first'), _('Level'), _('Above noise') ], result.speakers.map(function(s) {
+			return [ '%s, %s'.format(s.pair, s.side == 'left' ? _('left') : _('right')), result.settings ? '%s ms'.format(s.delayMs.toFixed(2)) : '–', result.settings ? '%s dB'.format(s.levelDB.toFixed(1)) : '–', '%s dB'.format(s.snrDB) ];
+		})));
+		if (Math.abs(result.rightDB) >= 1)
+			parts.push(E('p', {}, (result.rightDB > 0 ? _('The right side is %s dB louder here. The Balance knob can even that out.') : _('The left side is %s dB louder here. The Balance knob can even that out.')).format(Math.abs(result.rightDB).toFixed(1))));
+		(result.notes || []).forEach(function(n) { parts.push(E('p', { 'class': 'alert-message warning' }, n)); });
+		return parts;
+	}
+	function act(args) {
+		busy = true;
+		draw();
+		return fs.exec('/usr/libexec/slopify/room-measure', args).then(function(res) {
+			if (res.code) throw new Error(res.stderr || _('The command failed'));
+		}).catch(function(err) { ui.addNotification(null, E('p', {}, err.message), 'error'); }).then(refresh);
+	}
+	function refresh() {
+		window.clearTimeout(timer);
+		return fs.exec('/usr/libexec/slopify/room-info').then(function(res) {
+			if (res.code) throw new Error(res.stderr);
+			info = JSON.parse(res.stdout);
+		}).catch(function() {}).then(function() { busy = false; draw(); });
+	}
+	function draw() {
+		var st = info.status, running = st.state == 'running', chosen = root.querySelector('select'), mics = info.microphones || [];
+		var select = E('select', { 'class': 'cbi-input-select', 'aria-label': _('Microphone'), disabled: running || busy || !mics.length || null },
+			mics.length ? mics.map(function(m) { return E('option', { value: m.id, selected: chosen && chosen.value == m.id || null }, '%s (%s)'.format(m.name, m.id)); }) : [ E('option', { value: '' }, _('No microphone connected')) ]);
+		var button = function(label, kind, off, click) {
+			return E('button', { type: 'button', 'class': 'cbi-button ' + kind, disabled: off || null, click: click }, label);
+		};
+		var parts = [ E('p', {}, _('Plug a USB microphone into this device and put it where you listen, at ear height, pointing at the speakers. Measuring takes about a minute, stops playback and plays rising tones from one speaker at a time. Keep quiet and leave the microphone still.')) ];
+		if (!info.ready)
+			parts.push(E('p', { 'class': 'alert-message warning' }, info.reason));
+		parts.push(E('p', {}, [ select, ' ',
+			running ? button(_('Stop'), 'cbi-button-negative', busy, function() { act([ 'stop' ]); })
+				: button(_('Measure'), 'cbi-button-action', busy || !info.ready || !mics.length, function() { act([ 'start', root.querySelector('select').value ]); }), ' ',
+			running ? '' : button(_('Refresh microphones'), '', busy, refresh) ]));
+		if (running)
+			parts.push(E('p', { role: 'status', 'class': 'spinning' }, '%s… %d%%'.format(st.step || _('Starting'), st.percent)));
+		if (st.state == 'failed')
+			parts.push(E('p', { role: 'alert', 'class': 'alert-message error' }, st.error));
+		if (st.result && st.result.speakers)
+			parts = parts.concat(results(st.result));
+		if (st.state == 'done')
+			parts.push(E('p', {}, [ button(st.applied ? _('Apply again') : _('Apply'), 'cbi-button-apply', busy || !info.ready, function() { act([ 'apply' ]); }), ' ',
+				st.applied ? _('Applied. The knobs keep these settings.') : _('Sets the delay and level knobs. This takes effect at once, without Save & Apply.') ]));
+		root.replaceChildren.apply(root, parts);
+		window.clearTimeout(timer);
+		if (running) timer = window.setTimeout(refresh, 1000);
+	}
+	draw();
+	return root;
+}
+
 return view.extend({
 	load: function() {
 		return Promise.all([
@@ -35,7 +101,11 @@ return view.extend({
    fs.exec('/usr/libexec/slopify/ir-info').then(function(res) {
     if (res.code) throw new Error(res.stderr);
     return JSON.parse(res.stdout);
-   }).catch(function() { return []; })
+   }).catch(function() { return []; }),
+			fs.exec('/usr/libexec/slopify/room-info').then(function(res) {
+				if (res.code) throw new Error(res.stderr);
+				return JSON.parse(res.stdout);
+			}).catch(function() { return null; })
 		]);
 	},
 
@@ -53,6 +123,9 @@ return view.extend({
 		s.tab('volume', _('Volume control'));
 		s.tab('rotary', _('Rotary'), _('Select a relative-axis rotary encoder for volume. Its push button uses the standard media key configured in the GPIO overlay.'));
 		s.tab('ir', irAvailable ? _('IR receive') : _('IR receive (unavailable)'), _('Receive handheld remote buttons and map them to standard Linux multimedia keys for Slopify. This does not transmit commands to an amplifier.'));
+		var room = data[4];
+		if (room && (room.ready || uci.get('slopify', 'dsp', 'enabled') == '1'))
+			s.tab('room', _('Speaker setup'), _('Line up the speakers on a HiFiBerry Beocreate by measuring them.'));
 		var o;
 
   o = s.taboption('general', form.DummyValue, '_media_inputs', _('Media keys'));
@@ -316,6 +389,11 @@ return view.extend({
 			return (octets[0] >= 224 && octets[0] <= 239 && octets.every(function(n) { return n <= 255; }) && port >= 1024 && port <= 65535 && port !== 9875) || _('Use a multicast address and port 1024–65535, excluding SAP port 9875.');
 		};
 
+
+		if (room && s.tabs.room) {
+			o = s.taboption('room', form.DummyValue, '_room');
+			o.renderWidget = function() { return roomPanel(room); };
+		}
 
 		return m.render().then(function(node) {
 			if (!irAvailable) {

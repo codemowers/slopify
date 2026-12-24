@@ -1,0 +1,3 @@
+#!/bin/sh
+# Microphones and the last speaker measurement for the LuCI panel, as JSON.
+exec /usr/bin/slopify-room info -card "$(uci -q get slopify.dsp.card || echo sndrpihifiberry)"

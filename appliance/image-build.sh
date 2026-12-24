@@ -8,6 +8,9 @@ cp -rp /slopify/files slopify-files
 mkdir -p slopify-files/usr/bin slopify-files/etc/uci-defaults
 install -m 0755 /player/slopify-player slopify-files/usr/bin/slopify-player
 install -m 0755 /player/slopify-ir slopify-files/usr/bin/slopify-ir
+for tool in ${SLOPIFY_EXTRA_TOOLS:-}; do
+	install -m 0755 "/player/${tool##*/}" "slopify-files/usr/bin/${tool##*/}"
+done
 # These modes replace those of /, /etc, /lib and /usr, whatever the checkout's umask.
 chmod -R u=rwX,go=rX slopify-files
 slopify_prepare
