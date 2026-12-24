@@ -57,7 +57,8 @@ display as write-only. Pace commands by time: 1 ms after Display Clear.
 - **Level shifting:** use an HCT/AHCT buffer powered from 5 V. Its 2.0 V input
   threshold accepts the Pico's 3.3 V outputs, and its outputs meet the module's
   4.0 V VIH. Tie unused buffer inputs to GND. Bidirectional "BSS138" shifter
-  boards are slower and weaker but usually work at 1 MHz. Plain wires do not
+  boards have 10 kΩ pull-ups that rise too slowly to 4.0 V for 1 MHz: stay near
+  250 kHz, or add 1 kΩ pull-ups to 5 V (calculated, not measured). Plain wires do not
   meet the datasheet's VIH.
 - **RESET:** add a 10 kΩ pull-up to 5 V on the module side so the display stays out of
   reset while the Pico boots. The datasheet requires RESET low for > 1.5 ms after
@@ -187,5 +188,5 @@ Processing on the Pico:
 Display: the VFD can merge its two GRAM layers with OR. Draw the static
 content (title, artist, dB scale) into layer 1 once per track. Redraw only the
 meter rows in layer 0, for example two 8-pixel-high bars, 2 × 128 bytes per update.
-At 30–60 Hz this is well under 1 % of the 2 MHz serial bus. Enable both
+At 30–60 Hz this is about 3–6 % of the 2 MHz serial bus. Enable both
 layers with `0x2C 0x40` (L1 + L0, OR merge, GRAM on).
